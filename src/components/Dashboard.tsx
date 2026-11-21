@@ -1,0 +1,36 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useBoards } from '../useBoards'
+import { Button } from '../ui'
+import BoardTile from './BoardTile'
+import CreateBoardModal from './CreateBoardModal'
+
+export default function Dashboard({ userId }: { userId: string }) {
+  const { boards, loading, error, createBoard } = useBoards(userId)
+  const [creating, setCreating] = useState(false)
+  const navigate = useNavigate()
+
+  const create = async (name: string) => {
+    const id = await createBoard(name)
+    if (id) navigate(`/boards/${id}`)
+  }
+
+  return (
+    <main className="dashboard">
+      <div className="dashboard-header">
+        <h1 className="text-heading-2xl dashboard-title">My Boards</h1>
+        <Button variant="accent" icon="plus-white" onClick={() => setCreating(true)}>
+          New Board
+        </Button>
+      </div>
+      {error && <p className="notice notice-error">{error}</p>}
+      {!loading && boards.length === 0 && !error && <p className="text-body-sm muted">No boards yet. Create one to get started.</p>}
+      <div className="board-grid">
+        {boards.map((b) => (
+          <BoardTile key={b.id} board={b} />
+        ))}
+      </div>
+      {creating && <CreateBoardModal onCreate={create} onClose={() => setCreating(false)} />}
+    </main>
+  )
+}
