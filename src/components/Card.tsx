@@ -38,13 +38,17 @@ export default function Card({ card, onOpen }: Props) {
   const drop = useDroppable({ id: card.id, data: { type: 'card', status: card.status }, disabled: drag.isDragging })
 
   return (
-    <article
+    // dnd-kit's attributes make this a focusable role="button" with aria-describedby pointing at the
+    // keyboard instructions (see screenReaderInstructions in Board). No aria-label: the visible title,
+    // priority, due date and assignee are the button's name. (A native <button> isn't used because
+    // Space must pick the card up, not click it.)
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div
       ref={(node) => {
         drag.setNodeRef(node)
         drop.setNodeRef(node)
       }}
       className={`kanban-card${drag.isDragging ? ' dragging' : ''}`}
-      aria-label={`${card.title}. Press Enter to edit, Space to pick up and move.`}
       {...drag.attributes}
       {...drag.listeners}
       onClick={() => onOpen(card)}
@@ -54,6 +58,6 @@ export default function Card({ card, onOpen }: Props) {
       }}
     >
       <CardBody card={card} />
-    </article>
+    </div>
   )
 }

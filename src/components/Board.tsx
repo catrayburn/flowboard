@@ -10,7 +10,15 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import type { CollisionDetection, DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core'
+import type {
+  Announcements,
+  CollisionDetection,
+  DragEndEvent,
+  DragOverEvent,
+  DragStartEvent,
+  ScreenReaderInstructions,
+  UniqueIdentifier,
+} from '@dnd-kit/core'
 import { Link, useParams } from 'react-router-dom'
 import Column from './Column'
 import { CardBody } from './Card'
@@ -18,6 +26,7 @@ import CardModal from './CardModal'
 import { Button } from '../ui'
 import { useBoard } from '../useBoard'
 import { useToast } from '../toast/useToast'
+import { useDocumentTitle } from '../useDocumentTitle'
 import { COLUMNS } from '../types'
 import type { CardData, CardInput, Status } from '../types'
 
@@ -31,6 +40,12 @@ const collisionDetection: CollisionDetection = (args) => {
 
 type ModalState = { mode: 'closed' } | { mode: 'create'; status: Status } | { mode: 'edit'; card: CardData }
 
+/** Read to screen readers via aria-describedby when a card is focused. */
+const screenReaderInstructions: ScreenReaderInstructions = {
+  draggable:
+    'To move this card, press Space, use the arrow keys to choose a column, then press Space again to drop it, or Escape to cancel. Press Enter to open the card.',
+}
+
 export default function Board() {
   const { id = '' } = useParams()
   const { name, setName, saveName, revertName, cards, loading, loadError, retry, addCard, updateCard, deleteCard, restoreCard, moveCard } =
@@ -42,6 +57,10 @@ export default function Board() {
   const justDragged = useRef(false)
   // Set when Escape cancels a rename, so the blur that follows doesn't save the discarded text.
   const cancellingRename = useRef(false)
+
+  useDocumentTitle(
+    loadError === 'not-found' ? 'Board not found' : loadError ? "Couldn't load board" : loading ? 'Loading board' : name,
+  )
 
   const sensors = useSensors(
     // Mouse: start after a small movement so clicks still open the card.
@@ -113,6 +132,26 @@ export default function Board() {
     if (!justDragged.current) setModal({ mode: 'edit', card })
   }
 
+  // Drag-and-drop announcements in plain words (dnd-kit's defaults read out raw card ids).
+  const titleOf = (cardId: UniqueIdentifier) => cards.find((c) => c.id === String(cardId))?.title ?? 'card'
+  const placeOf = (over: DragOverEvent['over']) => {
+    const column = COLUMNS.find((c) => c.id === statusOf(over))?.label
+    if (!over || !column) return null
+    return over.data.current?.type === 'card' ? `${column}, next to ${titleOf(over.id)}` : column
+  }
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => `Picked up ${titleOf(active.id)}.`,
+    onDragOver: ({ active, over }) => {
+      const place = placeOf(over)
+      return place ? `${titleOf(active.id)} is over ${place}.` : `${titleOf(active.id)} is not over a column.`
+    },
+    onDragEnd: ({ active, over }) => {
+      const place = placeOf(over)
+      return place ? `Dropped ${titleOf(active.id)} in ${place}.` : `Dropped ${titleOf(active.id)}. It was not moved.`
+    },
+    onDragCancel: ({ active }) => `Cancelled. ${titleOf(active.id)} is back where it started.`,
+  }
+
   const breadcrumb = (
     <>
       <Link to="/" className="breadcrumb text-body-base">
@@ -145,16 +184,51 @@ export default function Board() {
     )
   }
 
-  if (loading) {
-    return (
-      <div className="board-page" aria-busy="true">
-        <div className="board-header">
-          {breadcrumb}
-          <span className="skeleton skeleton-title" />
-        </div>
-        <main className="board-columns">
+  return (
+    <div className="board-page" aria-busy={loading || undefined}>
+      <div className="board-header">
+        {breadcrumb}
+        {/* The same <h1> element stays in place while loading, so focus moved here on navigation isn't lost. */}
+        <h1 className="board-title">
+          {loading ? (
+            <>
+              <span className="skeleton skeleton-title" />
+              <span className="sr-only">Loading board…</span>
+            </>
+          ) : (
+            <input
+              className="board-name text-heading-2xl"
+              aria-label="Board name"
+              title="Click to rename"
+              value={name}
+              maxLength={60}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => {
+                if (cancellingRename.current) cancellingRename.current = false
+                else void saveName(name)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+                if (e.key === 'Escape') {
+                  cancellingRename.current = true
+                  revertName()
+                  e.currentTarget.blur()
+                }
+              }}
+            />
+          )}
+        </h1>
+        {!loading && (
+          <span className="muted text-body-sm">
+            {cards.length} {cards.length === 1 ? 'card' : 'cards'}
+          </span>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="board-columns">
           {COLUMNS.map((col, i) => (
-            <section key={col.id} className="column">
+            <section key={col.id} className="column" aria-label={col.label}>
               <h2 className="column-header text-column-name">
                 <span className="column-toggle">
                   <span className="column-name">{col.label}</span>
@@ -162,7 +236,7 @@ export default function Board() {
               </h2>
               <div className="card-list">
                 {Array.from({ length: 3 - (i % 2) }, (_, n) => (
-                  <div key={n} className="kanban-card skeleton-card">
+                  <div key={n} className="kanban-card skeleton-card" aria-hidden="true">
                     <span className="skeleton skeleton-line" />
                     <span className="skeleton skeleton-line short" />
                   </div>
@@ -170,63 +244,33 @@ export default function Board() {
               </div>
             </section>
           ))}
-        </main>
-      </div>
-    )
-  }
-
-  return (
-    <div className="board-page">
-      <div className="board-header">
-        {breadcrumb}
-        <input
-          className="board-name text-heading-2xl"
-          aria-label="Board name"
-          title="Click to rename"
-          value={name}
-          maxLength={60}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={() => {
-            if (cancellingRename.current) cancellingRename.current = false
-            else void saveName(name)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.currentTarget.blur()
-            if (e.key === 'Escape') {
-              cancellingRename.current = true
-              revertName()
-              e.currentTarget.blur()
-            }
-          }}
-        />
-        <span className="muted text-body-sm">
-          {cards.length} {cards.length === 1 ? 'card' : 'cards'}
-        </span>
-      </div>
-
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collisionDetection}
-        onDragStart={onDragStart}
-        onDragOver={onDragOver}
-        onDragEnd={onDragEnd}
-        onDragCancel={endDrag}
-      >
-        <main className="board-columns">
-          {COLUMNS.map((col) => (
-            <Column
-              key={col.id}
-              id={col.id}
-              label={col.label}
-              cards={cards.filter((c) => c.status === col.id)}
-              highlighted={overStatus === col.id}
-              onOpen={openCard}
-              onAdd={(status) => setModal({ mode: 'create', status })}
-            />
-          ))}
-        </main>
-        <DragOverlay>{draggingCard && <div className="kanban-card overlay"><CardBody card={draggingCard} /></div>}</DragOverlay>
-      </DndContext>
+        </div>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collisionDetection}
+          onDragStart={onDragStart}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={endDrag}
+          accessibility={{ announcements, screenReaderInstructions }}
+        >
+          <div className="board-columns">
+            {COLUMNS.map((col) => (
+              <Column
+                key={col.id}
+                id={col.id}
+                label={col.label}
+                cards={cards.filter((c) => c.status === col.id)}
+                highlighted={overStatus === col.id}
+                onOpen={openCard}
+                onAdd={(status) => setModal({ mode: 'create', status })}
+              />
+            ))}
+          </div>
+          <DragOverlay>{draggingCard && <div className="kanban-card overlay"><CardBody card={draggingCard} /></div>}</DragOverlay>
+        </DndContext>
+      )}
 
       {modal.mode !== 'closed' && (
         <CardModal

@@ -24,9 +24,10 @@ export default function App() {
 
   if (!ready)
     return (
-      <div className="app-loading" aria-busy="true" aria-label="Loading FlowBoard">
+      <div className="app-loading" role="status">
         <LogoMark large />
-        <span className="spinner" />
+        <span className="spinner" aria-hidden="true" />
+        <span className="sr-only">Loading FlowBoard…</span>
       </div>
     )
   if (!session) return <AuthForm />

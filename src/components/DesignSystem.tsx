@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useToast } from '../toast/useToast'
+import { useDocumentTitle } from '../useDocumentTitle'
 import { Avatar, Button, CountBadge, Field, Icon, LogoMark, PriorityBadge, Select, Tabs, TextInput, Textarea } from '../ui'
 import type { ButtonVariant, IconName } from '../ui'
 
@@ -48,8 +49,9 @@ const ICONS: IconName[] = ['plus', 'plus-white', 'upload', 'close', 'logo', 'che
 export default function DesignSystem() {
   const [tab, setTab] = useState<'a' | 'b'>('a')
   const toast = useToast()
+  useDocumentTitle('Design System')
   return (
-    <main className="ds-page">
+    <div className="ds-page">
       <div>
         <h1 className="text-heading-3xl">Design System</h1>
         <p className="muted">Tokens and components from the FlowBoard Figma file. Source: src/styles/tokens.css and src/ui.</p>
@@ -117,7 +119,7 @@ export default function DesignSystem() {
       <section className="ds-section">
         <h2 className="text-heading-xl">Form controls</h2>
         <div className="ds-demo-form">
-          <Tabs tabs={[{ id: 'a', label: 'Password' }, { id: 'b', label: 'Sign up' }]} value={tab} onChange={setTab} />
+          <Tabs tabs={[{ id: 'a', label: 'Password' }, { id: 'b', label: 'Sign up' }]} value={tab} onChange={setTab} label="Example toggle" />
           <Field label="Text input">
             <TextInput placeholder="Enter card name..." />
           </Field>
@@ -152,6 +154,6 @@ export default function DesignSystem() {
           </Button>
         </div>
       </section>
-    </main>
+    </div>
   )
 }
