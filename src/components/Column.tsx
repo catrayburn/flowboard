@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useDroppable } from '@dnd-kit/core'
 import Card from './Card'
 import type { CardData, Status } from '../types'
 import { Button, CountBadge, Icon } from '../ui'
@@ -15,37 +16,25 @@ interface Props {
   id: Status
   label: string
   cards: CardData[]
-  draggingId: string | null
+  /** True while a dragged card is hovering over this column (or a card in it). */
+  highlighted: boolean
   onOpen: (card: CardData) => void
   onAdd: (status: Status) => void
-  onDragStart: (id: string) => void
-  onDragEnd: () => void
-  onDrop: (status: Status, beforeId?: string) => void
 }
 
-export default function Column({ id, label, cards, draggingId, onOpen, onAdd, onDragStart, onDragEnd, onDrop }: Props) {
-  const [over, setOver] = useState(false)
+export default function Column({ id, label, cards, highlighted, onOpen, onAdd }: Props) {
   // Only collapses in the mobile layout; on desktop the CSS keeps every column open.
   const [open, setOpen] = useState(DEFAULT_OPEN[id])
+  const { setNodeRef } = useDroppable({ id: `column:${id}`, data: { type: 'column', status: id } })
+
+  // Dragging over a closed column (mobile accordion) opens it so the card can be dropped inside.
+  if (highlighted && !open) setOpen(true)
 
   return (
     <section
-      className={`column${over ? ' over' : ''}${open ? '' : ' collapsed'}`}
+      ref={setNodeRef}
+      className={`column${highlighted ? ' over' : ''}${open ? '' : ' collapsed'}`}
       aria-label={label}
-      onDragOver={(e) => {
-        e.preventDefault()
-        e.dataTransfer.dropEffect = 'move'
-        setOver(true)
-        setOpen(true)
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false)
-      }}
-      onDrop={(e) => {
-        e.preventDefault()
-        setOver(false)
-        onDrop(id)
-      }}
     >
       <h2 className="column-header text-column-name">
         <button
@@ -72,21 +61,7 @@ export default function Column({ id, label, cards, draggingId, onOpen, onAdd, on
         ) : (
           <div className="card-list">
             {cards.map((card) => (
-              <Card
-                key={card.id}
-                card={card}
-                dragging={draggingId === card.id}
-                onOpen={onOpen}
-                onDragStart={onDragStart}
-                onDragEnd={() => {
-                  setOver(false)
-                  onDragEnd()
-                }}
-                onDropOnCard={(targetId) => {
-                  setOver(false)
-                  onDrop(id, targetId)
-                }}
-              />
+              <Card key={card.id} card={card} onOpen={onOpen} />
             ))}
           </div>
         )}

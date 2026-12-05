@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from './supabase'
+import { useToast } from './toast/useToast'
 import type { CardData, CardInput, Priority, Status } from './types'
 
 export const DEFAULT_NAME = 'Flowboard'
@@ -28,24 +29,42 @@ const fromRow = (r: CardRow): CardData => ({
 
 const byPosition = (a: CardData, b: CardData) => a.position - b.position
 
+const toRow = (boardId: string, card: CardData) => ({
+  id: card.id,
+  board_id: boardId,
+  title: card.title,
+  description: card.description,
+  assignee: card.assignee,
+  priority: card.priority,
+  due_date: card.dueDate || null,
+  status: card.status,
+  position: card.position,
+})
+
+type WriteResult = { error: { message: string } | null }
+
 export function useBoard(boardId: string) {
+  const toast = useToast()
   const [name, setName] = useState(DEFAULT_NAME)
   const [cards, setCards] = useState<CardData[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
   const cardsRef = useRef(cards)
+  const savedName = useRef(DEFAULT_NAME)
   useEffect(() => {
     cardsRef.current = cards
   }, [cards])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async function loadData(): Promise<void> {
     const { data: board, error: bErr } = await supabase
       .from('boards')
       .select('id, name')
       .eq('id', boardId)
       .maybeSingle()
     if (bErr || !board) {
-      setError(bErr?.message ?? 'Board not found')
+      toast.error(bErr ? "Couldn't load this board" : 'Board not found', {
+        key: 'load-failed',
+        action: bErr ? { label: 'Retry', onClick: () => void loadData() } : undefined,
+      })
       setLoading(false)
       return
     }
@@ -54,48 +73,55 @@ export function useBoard(boardId: string) {
       .select('id, title, description, assignee, priority, due_date, status, position')
       .eq('board_id', boardId)
       .order('position')
-    if (cErr) setError(cErr.message)
+    if (cErr) toast.error("Couldn't load cards", { key: 'load-failed', action: { label: 'Retry', onClick: () => void loadData() } })
+    savedName.current = board.name
     setName(board.name)
     setCards((rows ?? []).map(fromRow))
     setLoading(false)
-  }, [boardId])
+  }, [boardId, toast])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
 
-  /** Run a write; on failure, report it and resync from the server. */
+  /**
+   * Run a write. On failure: show a sticky error toast with Retry and resync from the server.
+   * Resolves true if the write succeeded.
+   */
   const run = useCallback(
-    async (op: PromiseLike<{ error: { message: string } | null }>) => {
-      const { error: err } = await op
-      if (err) {
-        setError(err.message)
+    async (makeOp: () => PromiseLike<WriteResult>): Promise<boolean> => {
+      const fail = () =>
+        toast.error("Couldn't save your changes", {
+          key: 'save-failed',
+          action: {
+            label: 'Retry',
+            onClick: () =>
+              void makeOp().then(({ error }) => {
+                if (error) fail()
+                else void load()
+              }),
+          },
+        })
+      const { error } = await makeOp()
+      if (error) {
+        fail()
         await load()
+        return false
       }
+      return true
     },
-    [load],
+    [load, toast],
   )
 
   const nextPosition = () => cardsRef.current.reduce((m, c) => Math.max(m, c.position), 0) + 1
 
+  /** Resolves true once the card is saved. */
   const addCard = useCallback(
     (input: CardInput) => {
       const card: CardData = { ...input, id: crypto.randomUUID(), position: nextPosition() }
       setCards((prev) => [...prev, card])
-      void run(
-        supabase.from('cards').insert({
-          id: card.id,
-          board_id: boardId,
-          title: card.title,
-          description: card.description,
-          assignee: card.assignee,
-          priority: card.priority,
-          due_date: card.dueDate || null,
-          status: card.status,
-          position: card.position,
-        }),
-      )
+      return run(() => supabase.from('cards').insert(toRow(boardId, card)))
     },
     [boardId, run],
   )
@@ -103,7 +129,7 @@ export function useBoard(boardId: string) {
   const updateCard = useCallback(
     (id: string, input: CardInput) => {
       setCards((prev) => prev.map((c) => (c.id === id ? { ...c, ...input } : c)))
-      void run(
+      void run(() =>
         supabase
           .from('cards')
           .update({
@@ -120,12 +146,25 @@ export function useBoard(boardId: string) {
     [run],
   )
 
+  /** Deletes a card. Resolves with the removed card (so it can be restored) or null if the delete failed. */
   const deleteCard = useCallback(
-    (id: string) => {
+    async (id: string): Promise<CardData | null> => {
+      const card = cardsRef.current.find((c) => c.id === id)
+      if (!card) return null
       setCards((prev) => prev.filter((c) => c.id !== id))
-      void run(supabase.from('cards').delete().eq('id', id))
+      const ok = await run(() => supabase.from('cards').delete().eq('id', id))
+      return ok ? card : null
     },
     [run],
+  )
+
+  /** Re-inserts a previously deleted card with its original id, column and position. */
+  const restoreCard = useCallback(
+    (card: CardData) => {
+      setCards((prev) => (prev.some((c) => c.id === card.id) ? prev : [...prev, card]))
+      return run(() => supabase.from('cards').insert(toRow(boardId, card)))
+    },
+    [boardId, run],
   )
 
   /** Move a card to a column, placed before `beforeId` (or at the end). */
@@ -139,19 +178,24 @@ export function useBoard(boardId: string) {
       else if (idx === 0) position = sorted[0].position - 1
       else position = (sorted[idx - 1].position + sorted[idx].position) / 2
       setCards((prev) => prev.map((c) => (c.id === id ? { ...c, status, position } : c)))
-      void run(supabase.from('cards').update({ status, position }).eq('id', id))
+      void run(() => supabase.from('cards').update({ status, position }).eq('id', id))
     },
     [run],
   )
 
-  /** Persist the current name (called when the name field loses focus). */
+  /** Persist the board name (called when the name field loses focus). Toasts only if it changed. */
   const saveName = useCallback(
-    (value: string) => {
+    async (value: string) => {
       const next = value.trim() || DEFAULT_NAME
       setName(next)
-      if (boardId) void run(supabase.from('boards').update({ name: next }).eq('id', boardId))
+      if (next === savedName.current) return
+      const ok = await run(() => supabase.from('boards').update({ name: next }).eq('id', boardId))
+      if (ok) {
+        savedName.current = next
+        toast.success('Board renamed')
+      }
     },
-    [boardId, run],
+    [boardId, run, toast],
   )
 
   useEffect(() => {
@@ -164,11 +208,10 @@ export function useBoard(boardId: string) {
     saveName,
     cards: [...cards].sort(byPosition),
     loading,
-    error,
-    clearError: () => setError(null),
     addCard,
     updateCard,
     deleteCard,
+    restoreCard,
     moveCard,
   }
 }

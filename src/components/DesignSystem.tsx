@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useToast } from '../toast/useToast'
 import { Avatar, Button, CountBadge, Field, Icon, LogoMark, PriorityBadge, Select, Tabs, TextInput, Textarea } from '../ui'
 import type { ButtonVariant, IconName } from '../ui'
 
@@ -46,6 +47,7 @@ const ICONS: IconName[] = ['plus', 'plus-white', 'upload', 'close', 'logo', 'che
 
 export default function DesignSystem() {
   const [tab, setTab] = useState<'a' | 'b'>('a')
+  const toast = useToast()
   return (
     <main className="ds-page">
       <div>
@@ -129,6 +131,25 @@ export default function DesignSystem() {
               <option>Low</option>
             </Select>
           </Field>
+        </div>
+      </section>
+
+      <section className="ds-section">
+        <h2 className="text-heading-xl">Toasts</h2>
+        <p className="text-body-sm muted">Success toasts clear after 5 s, undo toasts after 7 s, errors stay until dismissed. Max 4 visible.</p>
+        <div className="ds-row">
+          <Button variant="secondary" onClick={() => toast.success('Card added to Backlog')}>
+            Success
+          </Button>
+          <Button variant="secondary" onClick={() => toast.undo('Card deleted', { onUndo: () => toast.success('Undo clicked') })}>
+            Undo
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => toast.error("Couldn't save your changes", { key: 'ds-error', action: { label: 'Retry', onClick: () => toast.success('Retried') } })}
+          >
+            Error with Retry
+          </Button>
         </div>
       </section>
     </main>

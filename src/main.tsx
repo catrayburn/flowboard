@@ -6,11 +6,14 @@ import './index.css'
 import './styles/ui.css'
 import './styles/app.css'
 import App from './App.tsx'
+import { ToastProvider } from './toast/ToastProvider'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <ToastProvider>
+        <App />
+      </ToastProvider>
     </BrowserRouter>
   </StrictMode>,
 )

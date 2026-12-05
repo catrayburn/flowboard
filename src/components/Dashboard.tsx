@@ -1,18 +1,23 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBoards } from '../useBoards'
+import { useToast } from '../toast/useToast'
 import { Button } from '../ui'
 import BoardTile from './BoardTile'
 import CreateBoardModal from './CreateBoardModal'
 
 export default function Dashboard({ userId }: { userId: string }) {
-  const { boards, loading, error, createBoard } = useBoards(userId)
+  const { boards, loading, createBoard } = useBoards(userId)
+  const toast = useToast()
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
 
   const create = async (name: string) => {
     const id = await createBoard(name)
-    if (id) navigate(`/boards/${id}`)
+    if (id) {
+      toast.success('Board created')
+      navigate(`/boards/${id}`)
+    }
   }
 
   return (
@@ -23,8 +28,7 @@ export default function Dashboard({ userId }: { userId: string }) {
           New Board
         </Button>
       </div>
-      {error && <p className="notice notice-error">{error}</p>}
-      {!loading && boards.length === 0 && !error && <p className="text-body-sm muted">No boards yet. Create one to get started.</p>}
+      {!loading && boards.length === 0 && <p className="text-body-sm muted">No boards yet. Create one to get started.</p>}
       <div className="board-grid">
         {boards.map((b) => (
           <BoardTile key={b.id} board={b} />

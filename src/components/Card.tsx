@@ -1,14 +1,6 @@
+import { useDraggable, useDroppable } from '@dnd-kit/core'
 import type { CardData } from '../types'
 import { Avatar, PriorityBadge } from '../ui'
-
-interface Props {
-  card: CardData
-  onOpen: (card: CardData) => void
-  onDragStart: (id: string) => void
-  onDragEnd: () => void
-  onDropOnCard: (targetId: string) => void
-  dragging: boolean
-}
 
 function formatDate(iso: string) {
   if (!iso) return ''
@@ -16,28 +8,10 @@ function formatDate(iso: string) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-export default function Card({ card, onOpen, onDragStart, onDragEnd, onDropOnCard, dragging }: Props) {
+/** Presentational card contents, shared by the in-column card and the drag overlay. */
+export function CardBody({ card }: { card: CardData }) {
   return (
-    <article
-      className={`kanban-card${dragging ? ' dragging' : ''}`}
-      draggable
-      tabIndex={0}
-      aria-label={`Edit ${card.title}`}
-      onClick={() => onOpen(card)}
-      onKeyDown={(e) => e.key === 'Enter' && onOpen(card)}
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = 'move'
-        e.dataTransfer.setData('text/plain', card.id)
-        onDragStart(card.id)
-      }}
-      onDragEnd={onDragEnd}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        onDropOnCard(card.id)
-      }}
-    >
+    <>
       <p className="kanban-card-title text-card-title">{card.title}</p>
       <div className="kanban-card-meta">
         <PriorityBadge priority={card.priority} />
@@ -49,6 +23,37 @@ export default function Card({ card, onOpen, onDragStart, onDragEnd, onDropOnCar
           <span className="text-caption-xs muted">{card.assignee}</span>
         </div>
       )}
+    </>
+  )
+}
+
+interface Props {
+  card: CardData
+  onOpen: (card: CardData) => void
+}
+
+export default function Card({ card, onOpen }: Props) {
+  const drag = useDraggable({ id: card.id, data: { type: 'card' } })
+  // Each card is also a drop target so a dragged card can be placed before/after it.
+  const drop = useDroppable({ id: card.id, data: { type: 'card', status: card.status }, disabled: drag.isDragging })
+
+  return (
+    <article
+      ref={(node) => {
+        drag.setNodeRef(node)
+        drop.setNodeRef(node)
+      }}
+      className={`kanban-card${drag.isDragging ? ' dragging' : ''}`}
+      aria-label={`${card.title}. Press Enter to edit, Space to pick up and move.`}
+      {...drag.attributes}
+      {...drag.listeners}
+      onClick={() => onOpen(card)}
+      onKeyDown={(e) => {
+        drag.listeners?.onKeyDown?.(e)
+        if (e.key === 'Enter') onOpen(card)
+      }}
+    >
+      <CardBody card={card} />
     </article>
   )
 }
