@@ -29,13 +29,13 @@ export default function CardModal({ card, defaultStatus, onSave, onDelete, onClo
     <Modal title="Card" onClose={onClose} onSubmit={submit}>
       <div className="modal-body">
         <Field label="Name">
-          <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter card name..." required />
+          <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Enter card name..." maxLength={200} required />
         </Field>
         <Field label="Description" labelStyle="muted-upper">
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Add a description..." />
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Add a description..." maxLength={5000} />
         </Field>
         <Field label="Assignee" labelStyle="muted-upper">
-          <TextInput value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="Who's this for?" />
+          <TextInput value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="Who's this for?" maxLength={100} />
         </Field>
         <div className="form-row">
           <Field label="Column" labelStyle="muted-upper">

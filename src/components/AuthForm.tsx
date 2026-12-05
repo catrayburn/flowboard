@@ -51,7 +51,12 @@ export default function AuthForm() {
             <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" required autoFocus />
           </Field>
           <Field label="Password">
-            <TextInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 6 characters" minLength={6} required />
+            <TextInput type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
+              // New accounts need 8+ characters; existing accounts with shorter passwords can still sign in.
+              minLength={mode === 'signup' ? 8 : undefined}
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              required
+            />
           </Field>
           {message && <p className={`notice ${message.error ? 'notice-error' : 'notice-info'}`}>{message.text}</p>}
           <Button type="submit" block disabled={busy}>
