@@ -120,7 +120,10 @@ describe('board page', () => {
   it('cards describe how to move them with the keyboard (2.1.1)', async () => {
     renderBoard()
     const card = await screen.findByRole('button', { name: /Write spec/ })
-    expect(card).toHaveAccessibleDescription(expect.stringMatching(/press Space.*arrow keys.*Escape to cancel.*Enter to open/))
+    // dnd-kit renders the hidden instructions one render after the board appears, so wait for them.
+    await waitFor(() =>
+      expect(card).toHaveAccessibleDescription(expect.stringMatching(/press Space.*arrow keys.*Escape to cancel.*Enter to open/)),
+    )
   })
 
   it('drag-and-drop announcements use card titles, not ids (4.1.3)', async () => {
