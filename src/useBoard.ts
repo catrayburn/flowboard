@@ -48,6 +48,8 @@ export function useBoard(boardId: string) {
   const [name, setName] = useState(DEFAULT_NAME)
   const [cards, setCards] = useState<CardData[]>([])
   const [loading, setLoading] = useState(true)
+  /** Set when the board itself couldn't be shown: it doesn't exist, or the request failed. */
+  const [loadError, setLoadError] = useState<'not-found' | 'failed' | null>(null)
   const cardsRef = useRef(cards)
   const savedName = useRef(DEFAULT_NAME)
   useEffect(() => {
@@ -61,13 +63,12 @@ export function useBoard(boardId: string) {
       .eq('id', boardId)
       .maybeSingle()
     if (bErr || !board) {
-      toast.error(bErr ? "Couldn't load this board" : 'Board not found', {
-        key: 'load-failed',
-        action: bErr ? { label: 'Retry', onClick: () => void loadData() } : undefined,
-      })
+      // The page shows a full-screen message for these, so no toast.
+      setLoadError(bErr ? 'failed' : 'not-found')
       setLoading(false)
       return
     }
+    setLoadError(null)
     const { data: rows, error: cErr } = await supabase
       .from('cards')
       .select('id, title, description, assignee, priority, due_date, status, position')
@@ -183,10 +184,21 @@ export function useBoard(boardId: string) {
     [run],
   )
 
+  /** Retry a failed board load, showing the loading state again meanwhile. */
+  const retry = useCallback(() => {
+    setLoading(true)
+    setLoadError(null)
+    void load()
+  }, [load])
+
+  /** Discard an in-progress name edit. */
+  const revertName = useCallback(() => setName(savedName.current), [])
+
   /** Persist the board name (called when the name field loses focus). Toasts only if it changed. */
   const saveName = useCallback(
     async (value: string) => {
-      const next = value.trim() || DEFAULT_NAME
+      // An emptied name falls back to the last saved name, not a generic default.
+      const next = value.trim() || savedName.current
       setName(next)
       if (next === savedName.current) return
       const ok = await run(() => supabase.from('boards').update({ name: next }).eq('id', boardId))
@@ -206,8 +218,11 @@ export function useBoard(boardId: string) {
     name,
     setName,
     saveName,
+    revertName,
     cards: [...cards].sort(byPosition),
     loading,
+    loadError,
+    retry,
     addCard,
     updateCard,
     deleteCard,

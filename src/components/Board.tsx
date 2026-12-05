@@ -15,6 +15,7 @@ import { Link, useParams } from 'react-router-dom'
 import Column from './Column'
 import { CardBody } from './Card'
 import CardModal from './CardModal'
+import { Button } from '../ui'
 import { useBoard } from '../useBoard'
 import { useToast } from '../toast/useToast'
 import { COLUMNS } from '../types'
@@ -32,12 +33,15 @@ type ModalState = { mode: 'closed' } | { mode: 'create'; status: Status } | { mo
 
 export default function Board() {
   const { id = '' } = useParams()
-  const { name, setName, saveName, cards, loading, addCard, updateCard, deleteCard, restoreCard, moveCard } = useBoard(id)
+  const { name, setName, saveName, revertName, cards, loading, loadError, retry, addCard, updateCard, deleteCard, restoreCard, moveCard } =
+    useBoard(id)
   const toast = useToast()
   const [modal, setModal] = useState<ModalState>({ mode: 'closed' })
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const [overStatus, setOverStatus] = useState<Status | null>(null)
   const justDragged = useRef(false)
+  // Set when Escape cancels a rename, so the blur that follows doesn't save the discarded text.
+  const cancellingRename = useRef(false)
 
   const sensors = useSensors(
     // Mouse: start after a small movement so clicks still open the card.
@@ -109,22 +113,91 @@ export default function Board() {
     if (!justDragged.current) setModal({ mode: 'edit', card })
   }
 
+  const breadcrumb = (
+    <>
+      <Link to="/" className="breadcrumb text-body-base">
+        Boards
+      </Link>
+      <span className="muted text-body-base">/</span>
+    </>
+  )
+
+  if (loadError) {
+    const notFound = loadError === 'not-found'
+    return (
+      <div className="board-page">
+        <div className="board-header">{breadcrumb}</div>
+        <div className="empty-state">
+          <h1 className="text-heading-xl">{notFound ? "This board doesn't exist" : "Couldn't load this board"}</h1>
+          <p className="text-body-sm muted">
+            {notFound
+              ? 'It may have been deleted, or the link is wrong.'
+              : 'Check your connection and try again.'}
+          </p>
+          <div className="empty-state-actions">
+            {!notFound && <Button onClick={retry}>Try again</Button>}
+            <Link to="/" className={`btn ${notFound ? 'btn-primary' : 'btn-secondary'}`}>
+              Back to boards
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className="board-page" aria-busy="true">
+        <div className="board-header">
+          {breadcrumb}
+          <span className="skeleton skeleton-title" />
+        </div>
+        <main className="board-columns">
+          {COLUMNS.map((col, i) => (
+            <section key={col.id} className="column">
+              <h2 className="column-header text-column-name">
+                <span className="column-toggle">
+                  <span className="column-name">{col.label}</span>
+                </span>
+              </h2>
+              <div className="card-list">
+                {Array.from({ length: 3 - (i % 2) }, (_, n) => (
+                  <div key={n} className="kanban-card skeleton-card">
+                    <span className="skeleton skeleton-line" />
+                    <span className="skeleton skeleton-line short" />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="board-page">
       <div className="board-header">
-        <Link to="/" className="breadcrumb text-body-base">
-          Boards
-        </Link>
-        <span className="muted text-body-base">/</span>
+        {breadcrumb}
         <input
           className="board-name text-heading-2xl"
           aria-label="Board name"
+          title="Click to rename"
           value={name}
           maxLength={60}
-          disabled={loading}
           onChange={(e) => setName(e.target.value)}
-          onBlur={() => void saveName(name)}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onBlur={() => {
+            if (cancellingRename.current) cancellingRename.current = false
+            else void saveName(name)
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur()
+            if (e.key === 'Escape') {
+              cancellingRename.current = true
+              revertName()
+              e.currentTarget.blur()
+            }
+          }}
         />
         <span className="muted text-body-sm">
           {cards.length} {cards.length === 1 ? 'card' : 'cards'}
