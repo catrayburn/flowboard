@@ -2,15 +2,54 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>flowboard</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <title>FlowBoard: Simple Kanban boards for your team's work</title>
+    <meta
+      name="description"
+      content="FlowBoard is a simple Kanban board for organizing work. Create boards, add cards with priorities and due dates, and move them from Backlog to Done."
+    />
+    <!-- Updated at runtime: private pages (boards, signed-in views) are set to noindex in src/App.tsx. -->
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+    <style>
+      /* Styles for the static first screen below. Inline so it renders before any script or bundle loads. */
+      .shell { min-height: 100vh; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 12px; padding: 24px 16px; background: #f3f4f6; color: #0a0a0a; text-align: center;
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      .shell-logo { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+        border-radius: 14px; background: #0369a1; }
+      .shell h1 { margin: 0; font-size: 24px; font-weight: 600; }
+      .shell p { margin: 0; max-width: 440px; font-size: 14px; line-height: 1.5; color: #666677; }
+      .shell ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center;
+        gap: 6px 16px; font-size: 13px; color: #666677; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!--
+        Static first screen: what visitors see for a moment before the app starts, and the only content
+        that crawlers without JavaScript (including most AI crawlers) can read. React replaces it on start.
+      -->
+      <main class="shell">
+        <span class="shell-logo" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M7.5 14.1667V5.83333M7.5 14.1667C7.5 14.6087 7.3244 15.0326 7.01184 15.3452C6.69928 15.6577 6.27536 15.8333 5.83333 15.8333H4.16667C3.72464 15.8333 3.30072 15.6577 2.98816 15.3452C2.67559 15.0326 2.5 14.6087 2.5 14.1667V5.83333C2.5 5.39131 2.67559 4.96738 2.98816 4.65482C3.30072 4.34226 3.72464 4.16667 4.16667 4.16667H5.83333C6.27536 4.16667 6.69928 4.34226 7.01184 4.65482C7.3244 4.96738 7.5 5.39131 7.5 5.83333M7.5 14.1667C7.5 14.6087 7.67559 15.0326 7.98816 15.3452C8.30072 15.6577 8.72464 15.8333 9.16667 15.8333H10.8333C11.2754 15.8333 11.6993 15.6577 12.0118 15.3452C12.3244 15.0326 12.5 14.6087 12.5 14.1667M7.5 5.83333C7.5 5.39131 7.67559 4.96738 7.98816 4.65482C8.30072 4.34226 8.72464 4.16667 9.16667 4.16667H10.8333C11.2754 4.16667 11.6993 4.34226 12.0118 4.65482C12.3244 4.96738 12.5 5.39131 12.5 5.83333M12.5 14.1667V5.83333M12.5 14.1667C12.5 14.6087 12.6756 15.0326 12.9882 15.3452C13.3007 15.6577 13.7246 15.8333 14.1667 15.8333H15.8333C16.2754 15.8333 16.6993 15.6577 17.0118 15.3452C17.3244 15.0326 17.5 14.6087 17.5 14.1667V5.83333C17.5 5.39131 17.3244 4.96738 17.0118 4.65482C16.6993 4.34226 16.2754 4.16667 15.8333 4.16667H14.1667C13.7246 4.16667 13.3007 4.34226 12.9882 4.65482C12.6756 4.96738 12.5 5.39131 12.5 5.83333" stroke-width="1.67" stroke-linecap="round" stroke-linejoin="round" stroke="white" />
+          </svg>
+        </span>
+        <h1>FlowBoard</h1>
+        <p>A simple Kanban board for organizing work. Create boards, add cards with priorities and due dates, and move them from Backlog to Done.</p>
+        <ul>
+          <li>Four columns: Backlog, In Progress, In Review, Done</li>
+          <li>Drag and drop, with full keyboard support</li>
+          <li>Private boards for each account</li>
+        </ul>
+        <noscript><p>FlowBoard needs JavaScript to run. Please turn it on to sign in.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
