@@ -7,6 +7,7 @@ import AuthForm from './components/AuthForm'
 import Board from './components/Board'
 import Dashboard from './components/Dashboard'
 import DesignSystem from './components/DesignSystem'
+import { LogoMark } from './ui'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -21,7 +22,13 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
-  if (!ready) return null
+  if (!ready)
+    return (
+      <div className="app-loading" aria-busy="true" aria-label="Loading FlowBoard">
+        <LogoMark large />
+        <span className="spinner" />
+      </div>
+    )
   if (!session) return <AuthForm />
 
   const { id, email } = session.user

@@ -28,12 +28,32 @@ export default function Dashboard({ userId }: { userId: string }) {
           New Board
         </Button>
       </div>
-      {!loading && boards.length === 0 && <p className="text-body-sm muted">No boards yet. Create one to get started.</p>}
-      <div className="board-grid">
-        {boards.map((b) => (
-          <BoardTile key={b.id} board={b} />
-        ))}
-      </div>
+      {loading ? (
+        <div className="board-grid" aria-busy="true">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="board-tile board-tile-skeleton">
+              <span className="skeleton skeleton-line" />
+              <span className="skeleton skeleton-line short" />
+            </div>
+          ))}
+        </div>
+      ) : boards.length === 0 ? (
+        <div className="empty-state">
+          <h2 className="text-heading-xl">No boards yet</h2>
+          <p className="text-body-sm muted">A board holds your cards in columns from Backlog to Done. Create one to start organizing your work.</p>
+          <div className="empty-state-actions">
+            <Button icon="plus-white" onClick={() => setCreating(true)}>
+              Create your first board
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <div className="board-grid">
+          {boards.map((b) => (
+            <BoardTile key={b.id} board={b} />
+          ))}
+        </div>
+      )}
       {creating && <CreateBoardModal onCreate={create} onClose={() => setCreating(false)} />}
     </main>
   )
