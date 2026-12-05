@@ -1,0 +1,38 @@
+name: CI
+
+# Runs on every push to main and on every pull request. A failing step blocks the merge
+# once "CI / checks" is made a required status check in the repo's branch protection settings.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Unit + regression tests. Supabase is replaced by an in-memory fake and network access is
+      # disabled, so no secrets or database are needed here.
+      - name: Test
+        run: npm test
+
+      - name: Type check and build
+        run: npm run build
