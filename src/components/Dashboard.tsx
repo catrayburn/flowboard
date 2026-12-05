@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useBoards } from '../useBoards'
 import { useToast } from '../toast/useToast'
+import { useDocumentTitle } from '../useDocumentTitle'
 import { Button } from '../ui'
 import BoardTile from './BoardTile'
 import CreateBoardModal from './CreateBoardModal'
@@ -11,6 +12,7 @@ export default function Dashboard({ userId }: { userId: string }) {
   const toast = useToast()
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
+  useDocumentTitle('My Boards')
 
   const create = async (name: string) => {
     const id = await createBoard(name)
@@ -21,7 +23,7 @@ export default function Dashboard({ userId }: { userId: string }) {
   }
 
   return (
-    <main className="dashboard">
+    <div className="dashboard">
       <div className="dashboard-header">
         <h1 className="text-heading-2xl dashboard-title">My Boards</h1>
         <Button variant="accent" icon="plus-white" onClick={() => setCreating(true)}>
@@ -30,6 +32,7 @@ export default function Dashboard({ userId }: { userId: string }) {
       </div>
       {loading ? (
         <div className="board-grid" aria-busy="true">
+          <span className="sr-only" role="status">Loading your boards…</span>
           {[0, 1, 2].map((n) => (
             <div key={n} className="board-tile board-tile-skeleton">
               <span className="skeleton skeleton-line" />
@@ -55,6 +58,6 @@ export default function Dashboard({ userId }: { userId: string }) {
         </div>
       )}
       {creating && <CreateBoardModal onCreate={create} onClose={() => setCreating(false)} />}
-    </main>
+    </div>
   )
 }

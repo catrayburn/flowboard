@@ -14,6 +14,8 @@ export interface ToastItem {
   /** Auto-dismiss delay in ms; 0 = stays until dismissed. */
   duration: number
   action?: ToastAction
+  /** Keyboard shortcut shown next to the action, e.g. "⌘Z". */
+  hint?: string
 }
 
 export type ToastAddAction = { type: 'add'; toast: ToastItem }

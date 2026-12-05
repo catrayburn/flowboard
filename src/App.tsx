@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import AppLayout from './components/AppLayout'
@@ -22,11 +22,22 @@ export default function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  // Only the signed-out home page should appear in search results. Every other URL (boards, the
+  // design system, or a private link opened while signed out) is marked noindex.
+  const { pathname } = useLocation()
+  const indexable = !session && pathname === '/'
+  useEffect(() => {
+    if (!ready) return // Keep the static value from index.html until we know whether someone is signed in.
+    const robots = document.querySelector('meta[name="robots"]')
+    robots?.setAttribute('content', indexable ? 'index, follow' : 'noindex, nofollow')
+  }, [ready, indexable])
+
   if (!ready)
     return (
-      <div className="app-loading" aria-busy="true" aria-label="Loading FlowBoard">
+      <div className="app-loading" role="status">
         <LogoMark large />
-        <span className="spinner" />
+        <span className="spinner" aria-hidden="true" />
+        <span className="sr-only">Loading FlowBoard…</span>
       </div>
     )
   if (!session) return <AuthForm />

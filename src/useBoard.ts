@@ -210,10 +210,6 @@ export function useBoard(boardId: string) {
     [boardId, run, toast],
   )
 
-  useEffect(() => {
-    document.title = name
-  }, [name])
-
   return {
     name,
     setName,
